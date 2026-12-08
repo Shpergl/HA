@@ -339,9 +339,7 @@ corridor:
           data:
             filename: /config/www/tmp/snapshot-frontdoor1.jpg
           target:
-            entity_id: >-
-              {{ ['camera.frontdoor1_snapshots_clear', 'camera.frontdoor1_clear', 'camera.frontdoor1_main']
-                 | select('has_value') | first | default('camera.frontdoor1_sub') }}
+            entity_id: camera.frontdoor1_snapshots_clear
         - action: telegram_bot.send_photo
           data:
             chat_id:
@@ -388,9 +386,7 @@ corridor:
               data:
                 filename: /config/www/tmp/snapshot-frontdoor1-motion.jpg
               target:
-                entity_id: >-
-                  {{ ['camera.frontdoor1_snapshots_clear', 'camera.frontdoor1_clear', 'camera.frontdoor1_main']
-                     | select('has_value') | first | default('camera.frontdoor1_sub') }}
+                entity_id: camera.frontdoor1_snapshots_clear
             - action: telegram_bot.send_photo
               data:
                 chat_id: !secret telegram_id_alex
