@@ -117,48 +117,49 @@ scene_light:
           state: on
           rgb_color: [255, 0, 0]
           brightness: 25
-        #            brightness: >
-        #                {%- if states("binary_sensor.bath_night") == 'on' -%}
-        #                13
-        #                {%- else -%}
-        #                255
-        #                {% endif %}
         light.intellect_main: on
         light.intellect:
           state: on
           rgb_color: [255, 0, 0]
-          data_template:
-            brightness: 25
-          #              brightness: >
-          #                {%- if states("binary_sensor.bath_night") == 'on' -%}
-          #                13
-          #                {%- else -%}
-          #                255
-          #                {% endif %}
-          effect: "Two Dots"
-
-        light.yeelight_strip_tv_living_room:
-          state: on
-          rgb_color: [255, 0, 0]
-          data_template:
-            brightness: 25
-
+          brightness: 25
+          effect: "Solid"
         light.yeelight_strip_tv_bedroom:
           state: on
           rgb_color: [255, 0, 0]
-          data_template:
-            brightness: 25
-        #              brightness: >
-        #                {%- if states("binary_sensor.bath_night") == 'on' -%}
-        #                13
-        #                {%- else -%}
-        #                255
-        #                {% endif %}
+          brightness: 25
+        light.yeelight_strip_tv_living_room:
+          state: on
+          rgb_color: [255, 0, 0]
+          brightness: 25
         light.tuya_rgb_mirror_light_living_room_2:
           state: on
           rgb_color: [255, 0, 0]
-          data_template:
-            brightness: 25
+          brightness: 25
+
+    - name: alert_yellow
+      entities:
+        light.yeelight_strip_corridor_mirror:
+          state: on
+          rgb_color: [255, 255, 0]
+          brightness: 25
+        light.intellect_main: on
+        light.intellect:
+          state: on
+          rgb_color: [255, 255, 0]
+          brightness: 25
+          effect: "Solid"
+        light.yeelight_strip_tv_bedroom:
+          state: on
+          rgb_color: [255, 255, 0]
+          brightness: 25
+        light.yeelight_strip_tv_living_room:
+          state: on
+          rgb_color: [255, 255, 0]
+          brightness: 25
+        light.tuya_rgb_mirror_light_living_room_2:
+          state: on
+          rgb_color: [255, 255, 0]
+          brightness: 25
 
     - name: alert_clear
       entities:
@@ -179,13 +180,11 @@ scene_light:
         light.yeelight_strip_tv_living_room:
           state: on
           rgb_color: [0, 255, 0]
-          data_template:
-            brightness: 25
+          brightness: 25
         light.tuya_rgb_mirror_light_living_room_2:
           state: on
           rgb_color: [0, 255, 0]
-          data_template:
-            brightness: 25
+          brightness: 25
 
     - name: alert_light_off
       entities:
@@ -213,12 +212,21 @@ scene_light:
         #          - cinema
         #          - game
         - alert
+        - alert_yellow
         - alert_clear
         - alert_light_off
       icon: mdi:brightness-percent
 
   template:
     - sensor:
+        - name: Kyiv air light level
+          state: >-
+            {% set red = states('binary_sensor.m_kiiv_air_red') %}
+            {% set yellow = states('binary_sensor.m_kiiv_air_yellow') %}
+            {% if red == 'on' %}alert
+            {% elif red == 'off' and yellow == 'on' %}alert_yellow
+            {% elif red == 'off' and yellow == 'off' %}alert_clear
+            {% else %}unknown{% endif %}
         - name: current_light_mode_by_time
           state: >
             {%- if is_state('binary_sensor.day_time', 'on') -%}
@@ -278,54 +286,36 @@ scene_light:
           data:
             option: "{{trigger.to_state.state}}"
 
-    # Show red light when air alert comes on
     - alias: alert_light_show
       initial_state: true
+      mode: restart
       trigger:
         - platform: state
-          entity_id: binary_sensor.kyiv_alert
-          from: "off"
-          to: "on"
+          entity_id: sensor.kyiv_air_light_level
+          to:
+            - alert
+            - alert_yellow
+            - alert_clear
+      condition:
+        - condition: template
+          value_template: >-
+            {{ trigger.to_state.state != 'alert_clear' or
+               (trigger.from_state is not none and trigger.from_state.state in ['alert', 'alert_yellow']) }}
       action:
-        - service: input_text.set_value
-          entity_id: input_text.selected_light_scene
-          data:
-            value: "{{ states('input_select.light_mode') }}"
-
+        - if:
+            - condition: template
+              value_template: "{{ states('input_select.light_mode') in ['day','evening','chill','night','late_night','lights_out','undefined'] }}"
+          then:
+            - service: input_text.set_value
+              target:
+                entity_id: input_text.selected_light_scene
+              data:
+                value: "{{ states('input_select.light_mode') }}"
         - service: input_select.select_option
-          entity_id: input_select.light_mode
+          target:
+            entity_id: input_select.light_mode
           data:
-            option: alert
-        - delay:
-            seconds: 45
-        - service: input_select.select_option
-          entity_id: input_select.light_mode
-          data:
-            option: alert_light_off
-        - delay:
-            seconds: 10
-        - service: input_select.select_option
-          entity_id: input_select.light_mode
-          data:
-            option: "{{ states('input_text.selected_light_scene') }}"
-
-    # Show green light when air alert became clear
-    - alias: alert_clear_light_show
-      initial_state: true
-      trigger:
-        - platform: state
-          entity_id: binary_sensor.kyiv_alert
-          from: "on"
-          to: "off"
-      action:
-        - service: input_text.set_value
-          entity_id: input_text.selected_light_scene
-          data:
-            value: "{{ states('input_select.light_mode') }}"
-        - service: input_select.select_option
-          entity_id: input_select.light_mode
-          data:
-            option: alert_clear
+            option: "{{ trigger.to_state.state }}"
         - delay:
             seconds: 45
         - service: input_select.select_option
